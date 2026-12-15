@@ -2764,19 +2764,19 @@ func dshModelLevels(efforts []string) ([]string, *dshPiLevels) {
 
 // dshGeminiLevels are dshModelLevels for a model on Gemini's API: the
 // levels whose effort Google takes as a thinking level (minimal, low,
-// medium or high), and off. pi-ai's Google adapter refuses any other
-// before it sends ("Unsupported Google thinking level mapping",
-// resolveGoogleThinkingLevel), so a Gemini's xhigh or max failed the turn
-// there, where the gateway fitted it to the model on Chat; a level left out
-// is not offered (pi-ai clamps a start's level to one that is). Pi's
-// models.json leaves the same ones out (#3282).
+// medium, high or xhigh), and off. pi-ai's Google adapter sends xhigh as
+// Google's XHIGH and refuses max before it sends ("Unsupported Google
+// thinking level mapping", resolveGoogleThinkingLevel), so a Gemini's max
+// failed the turn there, where the gateway fitted it to the model on Chat;
+// a level left out is not offered (pi-ai clamps a start's level to one that
+// is). Pi's models.json leaves the same ones out (#3282).
 func dshGeminiLevels(levels []string, l *dshPiLevels) ([]string, *dshPiLevels) {
 	if l == nil {
 		return nil, nil
 	}
 	google := func(e string) string {
 		switch strings.ToLower(e) {
-		case "minimal", "low", "medium", "high":
+		case "minimal", "low", "medium", "high", "xhigh":
 			return e
 		}
 		return ""

@@ -16,8 +16,8 @@ import (
 func init() { dshAppVersion = func() string { return "" } }
 
 // dshGeminiHome is dshRouteHome with a provider serving a Gemini on
-// Google's API alone, with levels Google takes and one (xhigh) it doesn't,
-// and the dsh CLI and desktop app saying cli and app.
+// Google's API alone, with the levels the model takes (none through
+// xhigh), and the dsh CLI and desktop app saying cli and app.
 func dshGeminiHome(t *testing.T, cli, app string) (home, dir, web string) {
 	t.Helper()
 	home, dir, web = dshRouteHome(t)
@@ -46,7 +46,8 @@ func dshSays(t *testing.T, cli, app string) {
 // google-generative-ai as a route's api, so a Gemini served on Google's API
 // goes on a fourth route of magpie's, at the gateway's /v1beta, where it
 // was translated from Chat. Its levels are the ones pi-ai's Google adapter
-// sends (xhigh it refuses before sending), and the start names its route.
+// sends (max is the one it refuses before sending), and the start names
+// its route.
 func TestDshGeminiRoute(t *testing.T) {
 	home, _, web := dshGeminiHome(t, "0.2.2-rc.5", "")
 	a := dsh(home)
@@ -70,7 +71,7 @@ func TestDshGeminiRoute(t *testing.T) {
 	if contains(dshRouteModelIDs(ps["magpie"]), "gem/gemini-3-flash") || !contains(dshRouteModelIDs(ps["magpie"]), "deepseek/pro") {
 		t.Fatalf("Chat route lists %v", dshRouteModelIDs(ps["magpie"]))
 	}
-	if l := r.Models[0].ReasoningEfforts; l == nil || *l != (dshPiLevels{Off: "none", Minimal: "minimal", Low: "low", Medium: "medium", High: "high"}) {
+	if l := r.Models[0].ReasoningEfforts; l == nil || *l != (dshPiLevels{Off: "none", Minimal: "minimal", Low: "low", Medium: "medium", High: "high", XHigh: "xhigh"}) {
 		t.Fatalf("levels on Gemini's API: %+v", l)
 	}
 	if r.Models[0].Compat != nil {
@@ -85,11 +86,11 @@ func TestDshGeminiRoute(t *testing.T) {
 	for _, o := range e.Options(map[string]string{"model": "magpie/gem/gemini-3-flash"}) {
 		offered = append(offered, o.Value)
 	}
-	if !contains(offered, "high") || contains(offered, "xhigh") {
+	if !contains(offered, "high") || !contains(offered, "xhigh") {
 		t.Fatalf("efforts offered: %v", offered)
 	}
-	if err := e.Set("xhigh"); err == nil {
-		t.Fatal("xhigh set on a route that can't send it")
+	if err := e.Set("xhigh"); err != nil {
+		t.Fatalf("xhigh on Gemini's route: %v", err)
 	}
 	if err := e.Set("high"); err != nil {
 		t.Fatal(err)
@@ -207,14 +208,18 @@ func TestDshSpeaksGeminiByTheDshReadingTheHome(t *testing.T) {
 	}
 }
 
-// Only Gemini's levels are held to Google's: a level of another name, or a
-// model left with off alone, is not offered.
+// Only Gemini's levels are held to Google's: xhigh is one of them, as pi-ai
+// sends it as Google's XHIGH, while max and a level of another name are not,
+// and a model left with off alone is not offered.
 func TestDshGeminiLevels(t *testing.T) {
 	levels, l := dshLevelsOn([]string{"none", "low", "high", "max"}, dshGeminiAPI)
 	if strings.Join(levels, ",") != "off,low,high" || l == nil || *l != (dshPiLevels{Off: "none", Low: "low", High: "high"}) {
 		t.Fatalf("%v %+v", levels, l)
 	}
-	if levels, l := dshLevelsOn([]string{"none", "xhigh", "max"}, dshGeminiAPI); levels != nil || l != nil {
+	if levels, l := dshLevelsOn([]string{"none", "xhigh", "max"}, dshGeminiAPI); strings.Join(levels, ",") != "off,xhigh" || l == nil || *l != (dshPiLevels{Off: "none", XHigh: "xhigh"}) {
+		t.Fatalf("xhigh on Gemini: %v %+v", levels, l)
+	}
+	if levels, l := dshLevelsOn([]string{"none", "max"}, dshGeminiAPI); levels != nil || l != nil {
 		t.Fatalf("off alone offered: %v %+v", levels, l)
 	}
 	if levels, _ := dshLevelsOn([]string{"none", "low", "high", "max"}, "openai-completions"); strings.Join(levels, ",") != "off,low,high,max" {

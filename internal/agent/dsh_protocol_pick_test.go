@@ -192,9 +192,9 @@ func TestDshProtocolPickTakesOverAnAPISetInDsh(t *testing.T) {
 	}
 }
 
-// A Gemini served on Google's API is on dsh's Gemini route unpicked; a pick
-// moves it onto the picked route, Gemini's route goes, and its levels are
-// the picked route's, xhigh among them, where Google's adapter refuses it.
+// A Gemini served on Google's API is on dsh's Gemini route unpicked, xhigh
+// among its levels; a pick moves it onto the picked route, Gemini's route
+// goes, and its levels follow.
 func TestDshProtocolPickMovesAGeminiOffGooglesRoute(t *testing.T) {
 	home, _, web := dshGeminiHome(t, "0.2.2-rc.5", "")
 	a := dsh(home)
@@ -211,8 +211,8 @@ func TestDshProtocolPickMovesAGeminiOffGooglesRoute(t *testing.T) {
 		}
 		return out
 	}
-	if contains(offered(), "xhigh") {
-		t.Fatalf("fixture: xhigh offered on Google's route: %v", offered())
+	if !contains(offered(), "xhigh") {
+		t.Fatalf("fixture: xhigh missing on Google's route: %v", offered())
 	}
 	if err := a.Field("protocol").Set("openai-responses"); err != nil {
 		t.Fatal(err)
